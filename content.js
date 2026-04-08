@@ -1,80 +1,9 @@
 (function() {
   'use strict';
 
-  function htmlToMarkdown(element) {
-    let markdown = '';
-    const children = element.childNodes;
-
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i];
-      
-      if (child.nodeType === Node.TEXT_NODE) {
-        markdown += child.textContent;
-      } else if (child.nodeType === Node.ELEMENT_NODE) {
-        const tag = child.tagName.toLowerCase();
-        const className = child.className || '';
-        
-        if (className.includes('keep') || className.includes('copy_all') || 
-            className.includes('thumb_up') || className.includes('thumb_down') ||
-            tag === 'button' || tag === 'mat-icon' || tag === 'icon') {
-          continue;
-        }
-        
-        switch (tag) {
-          case 'strong':
-          case 'b':
-            markdown += '**' + htmlToMarkdown(child) + '**';
-            break;
-          case 'em':
-          case 'i':
-            markdown += '*' + htmlToMarkdown(child) + '*';
-            break;
-          case 'br':
-            markdown += '\n';
-            break;
-          case 'p':
-            markdown += '\n\n' + htmlToMarkdown(child) + '\n\n';
-            break;
-          case 'ul':
-            let ulContent = '';
-            for (let li of child.children) {
-              if (li.tagName.toLowerCase() === 'li') {
-                ulContent += '- ' + htmlToMarkdown(li) + '\n';
-              }
-            }
-            markdown += '\n' + ulContent + '\n';
-            break;
-          case 'ol':
-            let olContent = '';
-            let index = 1;
-            for (let li of child.children) {
-              if (li.tagName.toLowerCase() === 'li') {
-                olContent += index + '. ' + htmlToMarkdown(li) + '\n';
-                index++;
-              }
-            }
-            markdown += '\n' + olContent + '\n';
-            break;
-          case 'code':
-            markdown += '`' + htmlToMarkdown(child) + '`';
-            break;
-          case 'pre':
-            markdown += '\n```\n' + htmlToMarkdown(child) + '\n```\n';
-            break;
-          default:
-            markdown += htmlToMarkdown(child);
-        }
-      }
-    }
-
-    return markdown;
-  }
-
   function cleanText(text) {
     return text
-      .replace(/\n\s*\n\s*\n/g, '\n\n')
-      .replace(/^\s+|\s+$/g, '')
-      .replace(/keep\s*Save to note.*?thumb_down/gs, '')
+      .replace(/\d+\s*more_horiz/g, '')
       .replace(/keep_pin\s*Save to note.*?thumb_down/gs, '')
       .replace(/Search results.*?Loading/gs, '')
       .replace(/NotebookLM can be inaccurate;.*/g, '')
@@ -86,60 +15,139 @@
       .replace(/\d+ sources·.*?(?=\n|$)/g, '')
       .replace(/Today •.*?(?=\n|$)/g, '')
       .replace(/Tuesday, April.*?(?=\n|$)/g, '')
-      .replace(/dock_to_right|dock_to_left|share|settings|more_vert/g, '')
+      .replace(/dock_to_right|dock_to_left|share|settings|more_vert|more_horiz/g, '')
+      .replace(/landscape_2|photo_spark|play_arrow|tune|audio_magic_eraser|tablet|subscriptions|flowchart|auto_tab_group|cards_star|quiz|stacked_bar_chart|table_view/gs, '')
+      .replace(/保存到笔记/g, '')
+      .replace(/copy_all/g, '')
+      .replace(/thumb_up/g, '')
+      .replace(/thumb_down/g, '')
+      .replace(/(\d+)\.\s*([^*]+?)\s*\*\*\1\.\s*\2\*\*/g, '**$1. $2**')
+      .replace(/\n\s*\n\s*\n\s*\n/g, '\n\n')
+      .replace(/\n\s*\n\s*\n/g, '\n\n')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/^\s+|\s+$/g, '')
       .trim();
   }
 
-  function findMessageBlocks() {
-    const messagePairs = document.querySelectorAll('.chat-message-pair');
-    const messages = [];
-
-    for (let pair of messagePairs) {
-      const userMessages = pair.querySelectorAll('.from-user-container .message-text-content');
-      const aiMessages = pair.querySelectorAll('.to-user-container .message-text-content');
-      
-      for (let msg of userMessages) {
-        messages.push({ element: msg, role: 'User' });
-      }
-      
-      for (let msg of aiMessages) {
-        messages.push({ element: msg, role: 'NotebookLM' });
-      }
-    }
-
-    if (messages.length === 0) {
-      const userMessages = document.querySelectorAll('.from-user-message-inner-content .message-text-content');
-      const aiMessages = document.querySelectorAll('.to-user-message-inner-content .message-text-content');
-      
-      for (let msg of userMessages) {
-        messages.push({ element: msg, role: 'User' });
-      }
-      
-      for (let msg of aiMessages) {
-        messages.push({ element: msg, role: 'NotebookLM' });
+  function extractParagraphs(element, paragraphs) {
+    const children = element.childNodes;
+    
+    for (let child of children) {
+      if (child.nodeType === Node.ELEMENT_NODE) {
+        const className = child.className || '';
+        
+        if (className.includes('paragraph') && !className.includes('list-item')) {
+          const innerText = extractTextContent(child);
+          if (innerText.trim().length > 0) {
+            paragraphs.push(innerText.trim());
+          }
+        } else if (child.className && child.className.includes && child.className.includes('list-item')) {
+          const innerText = extractTextContent(child);
+          if (innerText.trim().length > 0) {
+            paragraphs.push(innerText.trim());
+          }
+        } else {
+          extractParagraphs(child, paragraphs);
+        }
       }
     }
-
-    return messages;
   }
 
-  function extractMessages() {
-    const blocks = findMessageBlocks();
-    const messages = [];
+  function extractTextContent(element) {
+    let text = '';
+    const children = element.childNodes;
     
-    for (let block of blocks) {
-      const text = htmlToMarkdown(block.element);
-      const cleanedText = cleanText(text);
+    for (let child of children) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        text += child.textContent;
+      } else if (child.nodeType === Node.ELEMENT_NODE) {
+        const tag = child.tagName.toLowerCase();
+        const className = child.className || '';
+        
+        if (tag === 'button' || className.includes('citation-marker')) {
+          continue;
+        }
+        
+        if (tag === 'strong' || tag === 'b') {
+          text += '**' + extractTextContent(child) + '**';
+        } else if (tag === 'em' || tag === 'i') {
+          text += '*' + extractTextContent(child) + '*';
+        } else {
+          text += extractTextContent(child);
+        }
+      }
+    }
+    
+    return text;
+  }
+
+  function findAllChatMessages() {
+    const messages = [];
+    const chatPairs = document.querySelectorAll('.chat-message-pair');
+    
+    for (let pair of chatPairs) {
+      const userContainer = pair.querySelector('.from-user-container');
+      const aiContainer = pair.querySelector('.to-user-container');
       
-      if (cleanedText.length < 10) continue;
+      if (userContainer) {
+        const text = userContainer.textContent;
+        const cleaned = cleanText(text);
+        if (cleaned.length > 5) {
+          if (messages.length > 0 && messages[messages.length - 1].role === 'User') {
+            messages[messages.length - 1].content += '\n\n' + cleaned;
+          } else {
+            messages.push({ role: 'User', content: cleaned });
+          }
+        }
+      }
       
-      if (messages.length > 0 && messages[messages.length - 1].role === block.role) {
-        messages[messages.length - 1].content += '\n\n' + cleanedText;
-      } else {
-        messages.push({
-          role: block.role,
-          content: cleanedText
-        });
+      if (aiContainer) {
+        const paragraphs = [];
+        extractParagraphs(aiContainer, paragraphs);
+        
+        let content = '';
+        if (paragraphs.length > 0) {
+          content = paragraphs.join('\n\n');
+        } else {
+          content = cleanText(aiContainer.textContent);
+        }
+        
+        if (content.length > 5) {
+          if (messages.length > 0 && messages[messages.length - 1].role === 'NotebookLM') {
+            messages[messages.length - 1].content += '\n\n' + content;
+          } else {
+            messages.push({ role: 'NotebookLM', content: content });
+          }
+        }
+      }
+    }
+    
+    if (messages.length === 0) {
+      const userMsgs = document.querySelectorAll('.from-user-container, .from-user-message-inner-content');
+      const aiMsgs = document.querySelectorAll('.to-user-container, .to-user-message-inner-content');
+      
+      for (let el of userMsgs) {
+        const text = el.textContent;
+        const cleaned = cleanText(text);
+        if (cleaned.length > 5) {
+          messages.push({ role: 'User', content: cleaned });
+        }
+      }
+      
+      for (let el of aiMsgs) {
+        const paragraphs = [];
+        extractParagraphs(el, paragraphs);
+        
+        let content = '';
+        if (paragraphs.length > 0) {
+          content = paragraphs.join('\n\n');
+        } else {
+          content = cleanText(el.textContent);
+        }
+        
+        if (content.length > 5) {
+          messages.push({ role: 'NotebookLM', content: content });
+        }
       }
     }
     
@@ -152,7 +160,7 @@
     markdown += '---\n\n';
     
     for (let msg of messages) {
-      markdown += `## ${msg.role}\n\n`;
+      markdown += `==${msg.role}==： `;
       markdown += msg.content + '\n\n';
     }
     
@@ -178,7 +186,7 @@
 
   try {
     console.log('Starting NotebookLM export...');
-    const messages = extractMessages();
+    const messages = findAllChatMessages();
     
     if (messages.length === 0) {
       alert('未找到聊天记录，请确保页面已加载完整。');
