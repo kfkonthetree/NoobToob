@@ -1,10 +1,6 @@
 (function() {
   'use strict';
 
-  function log(message, data) {
-    console.log('[NotebookLM Exporter]', message, data || '');
-  }
-
   function htmlToMarkdown(element) {
     let markdown = '';
     const children = element.childNodes;
@@ -16,6 +12,13 @@
         markdown += child.textContent;
       } else if (child.nodeType === Node.ELEMENT_NODE) {
         const tag = child.tagName.toLowerCase();
+        const className = child.className || '';
+        
+        if (className.includes('keep') || className.includes('copy_all') || 
+            className.includes('thumb_up') || className.includes('thumb_down') ||
+            tag === 'button' || tag === 'mat-icon' || tag === 'icon') {
+          continue;
+        }
         
         switch (tag) {
           case 'strong':
@@ -70,122 +73,71 @@
   function cleanText(text) {
     return text
       .replace(/\n\s*\n\s*\n/g, '\n\n')
-      .replace(/^\s+|\s+$/g, '');
+      .replace(/^\s+|\s+$/g, '')
+      .replace(/keep\s*Save to note.*?thumb_down/gs, '')
+      .replace(/keep_pin\s*Save to note.*?thumb_down/gs, '')
+      .replace(/Search results.*?Loading/gs, '')
+      .replace(/NotebookLM can be inaccurate;.*/g, '')
+      .replace(/Chat history is now saved across sessions.*/g, '')
+      .replace(/Generate an AI.*?based on your sources/g, '')
+      .replace(/Click to open citation details.*?Bad response/g, '')
+      .replace(/add Create notebook.*?Add sources/g, '')
+      .replace(/Fast Research.*?Select all sources/g, '')
+      .replace(/\d+ sources·.*?(?=\n|$)/g, '')
+      .replace(/Today •.*?(?=\n|$)/g, '')
+      .replace(/Tuesday, April.*?(?=\n|$)/g, '')
+      .replace(/dock_to_right|dock_to_left|share|settings|more_vert/g, '')
+      .trim();
   }
 
   function findMessageBlocks() {
-    const candidates = [];
-    
-    log('Starting to find message blocks...');
+    const messagePairs = document.querySelectorAll('.chat-message-pair');
+    const messages = [];
 
-    const chatPanel = document.querySelector('chat-panel');
-    if (chatPanel) {
-      log('Found chat-panel element', chatPanel);
-      const allChildren = chatPanel.querySelectorAll('*');
-      log('Total elements in chat-panel:', allChildren.length);
-    }
-
-    const roleLog = document.querySelector('[role="log"]');
-    if (roleLog) {
-      log('Found [role="log"] element', roleLog);
-      const children = roleLog.querySelectorAll(':scope > *');
-      for (let child of children) {
-        const text = child.textContent.trim();
-        if (text.length > 0) {
-          candidates.push(child);
-        }
+    for (let pair of messagePairs) {
+      const userMessages = pair.querySelectorAll('.from-user-container .message-text-content');
+      const aiMessages = pair.querySelectorAll('.to-user-container .message-text-content');
+      
+      for (let msg of userMessages) {
+        messages.push({ element: msg, role: 'User' });
+      }
+      
+      for (let msg of aiMessages) {
+        messages.push({ element: msg, role: 'NotebookLM' });
       }
     }
 
-    if (candidates.length === 0) {
-      const regions = document.querySelectorAll('[role="region"]');
-      log('Found [role="region"] elements:', regions.length);
-      for (let region of regions) {
-        const text = region.textContent.trim();
-        if (text.length > 50) {
-          candidates.push(region);
-        }
+    if (messages.length === 0) {
+      const userMessages = document.querySelectorAll('.from-user-message-inner-content .message-text-content');
+      const aiMessages = document.querySelectorAll('.to-user-message-inner-content .message-text-content');
+      
+      for (let msg of userMessages) {
+        messages.push({ element: msg, role: 'User' });
+      }
+      
+      for (let msg of aiMessages) {
+        messages.push({ element: msg, role: 'NotebookLM' });
       }
     }
 
-    if (candidates.length === 0) {
-      const ngElements = document.querySelectorAll('[_nghost-ng-c]');
-      log('Found Angular host elements:', ngElements.length);
-      for (let el of ngElements) {
-        const text = el.textContent.trim();
-        if (text.length > 100) {
-          const isChildOfCandidate = candidates.some(c => c.contains(el));
-          if (!isChildOfCandidate) {
-            candidates.push(el);
-          }
-        }
-      }
-    }
-
-    if (candidates.length === 0) {
-      const allDivs = document.querySelectorAll('div');
-      log('Searching all divs, total:', allDivs.length);
-      for (let div of allDivs) {
-        const text = div.textContent.trim();
-        if (text.length > 100) {
-          const isChildOfCandidate = candidates.some(c => c.contains(div));
-          if (!isChildOfCandidate) {
-            candidates.push(div);
-          }
-        }
-      }
-    }
-
-    log('Found candidate blocks:', candidates.length);
-    return candidates;
-  }
-
-  function detectRole(element) {
-    const html = element.innerHTML.toLowerCase();
-    
-    if (html.includes('user') || html.includes('profile') || html.includes('avatar')) {
-      return 'User';
-    }
-    
-    const svgPaths = element.querySelectorAll('svg path');
-    for (let path of svgPaths) {
-      const d = path.getAttribute('d') || '';
-      if (d.includes('M12') && d.includes('C')) {
-        return 'User';
-      }
-    }
-    
-    return null;
+    return messages;
   }
 
   function extractMessages() {
     const blocks = findMessageBlocks();
     const messages = [];
     
-    let lastRole = 'NotebookLM';
-    
-    for (let i = 0; i < blocks.length; i++) {
-      const block = blocks[i];
-      const text = htmlToMarkdown(block);
+    for (let block of blocks) {
+      const text = htmlToMarkdown(block.element);
       const cleanedText = cleanText(text);
       
       if (cleanedText.length < 10) continue;
       
-      let role = detectRole(block);
-      
-      if (!role) {
-        role = lastRole === 'User' ? 'NotebookLM' : 'User';
-      }
-      
-      log(`Block ${i}`, { role: role, preview: cleanedText.substring(0, 100) });
-      
-      lastRole = role;
-      
-      if (messages.length > 0 && messages[messages.length - 1].role === role) {
+      if (messages.length > 0 && messages[messages.length - 1].role === block.role) {
         messages[messages.length - 1].content += '\n\n' + cleanedText;
       } else {
         messages.push({
-          role: role,
+          role: block.role,
           content: cleanedText
         });
       }
@@ -225,22 +177,20 @@
   }
 
   try {
-    log('Starting NotebookLM export...');
+    console.log('Starting NotebookLM export...');
     const messages = extractMessages();
     
     if (messages.length === 0) {
-      log('No messages found');
-      alert('未找到聊天记录，请确保页面已加载完整。请查看浏览器控制台的调试信息。');
+      alert('未找到聊天记录，请确保页面已加载完整。');
       return;
     }
     
-    log(`Extracted ${messages.length} messages`, messages);
+    console.log(`Extracted ${messages.length} messages`);
     const markdown = generateMarkdown(messages);
-    log('Generated markdown preview:', markdown.substring(0, 500));
     downloadMarkdown(markdown);
-    log('Export completed successfully');
+    console.log('Export completed successfully');
   } catch (error) {
-    console.error('[NotebookLM Exporter] Error:', error);
-    alert('导出失败: ' + error.message + '\n请查看浏览器控制台获取更多信息。');
+    console.error('Export error:', error);
+    alert('导出失败: ' + error.message);
   }
 })();
