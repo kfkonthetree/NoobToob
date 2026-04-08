@@ -1,6 +1,10 @@
 (function() {
   'use strict';
 
+  function log(message, data) {
+    console.log('[NotebookLM Exporter]', message, data || '');
+  }
+
   function htmlToMarkdown(element) {
     let markdown = '';
     const children = element.childNodes;
@@ -72,8 +76,18 @@
   function findMessageBlocks() {
     const candidates = [];
     
+    log('Starting to find message blocks...');
+
+    const chatPanel = document.querySelector('chat-panel');
+    if (chatPanel) {
+      log('Found chat-panel element', chatPanel);
+      const allChildren = chatPanel.querySelectorAll('*');
+      log('Total elements in chat-panel:', allChildren.length);
+    }
+
     const roleLog = document.querySelector('[role="log"]');
     if (roleLog) {
+      log('Found [role="log"] element', roleLog);
       const children = roleLog.querySelectorAll(':scope > *');
       for (let child of children) {
         const text = child.textContent.trim();
@@ -85,6 +99,7 @@
 
     if (candidates.length === 0) {
       const regions = document.querySelectorAll('[role="region"]');
+      log('Found [role="region"] elements:', regions.length);
       for (let region of regions) {
         const text = region.textContent.trim();
         if (text.length > 50) {
@@ -94,7 +109,22 @@
     }
 
     if (candidates.length === 0) {
+      const ngElements = document.querySelectorAll('[_nghost-ng-c]');
+      log('Found Angular host elements:', ngElements.length);
+      for (let el of ngElements) {
+        const text = el.textContent.trim();
+        if (text.length > 100) {
+          const isChildOfCandidate = candidates.some(c => c.contains(el));
+          if (!isChildOfCandidate) {
+            candidates.push(el);
+          }
+        }
+      }
+    }
+
+    if (candidates.length === 0) {
       const allDivs = document.querySelectorAll('div');
+      log('Searching all divs, total:', allDivs.length);
       for (let div of allDivs) {
         const text = div.textContent.trim();
         if (text.length > 100) {
@@ -106,6 +136,7 @@
       }
     }
 
+    log('Found candidate blocks:', candidates.length);
     return candidates;
   }
 
@@ -133,7 +164,8 @@
     
     let lastRole = 'NotebookLM';
     
-    for (let block of blocks) {
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i];
       const text = htmlToMarkdown(block);
       const cleanedText = cleanText(text);
       
@@ -144,6 +176,8 @@
       if (!role) {
         role = lastRole === 'User' ? 'NotebookLM' : 'User';
       }
+      
+      log(`Block ${i}`, { role: role, preview: cleanedText.substring(0, 100) });
       
       lastRole = role;
       
@@ -191,20 +225,22 @@
   }
 
   try {
-    console.log('Starting NotebookLM export...');
+    log('Starting NotebookLM export...');
     const messages = extractMessages();
     
     if (messages.length === 0) {
-      alert('未找到聊天记录，请确保页面已加载完整。');
+      log('No messages found');
+      alert('未找到聊天记录，请确保页面已加载完整。请查看浏览器控制台的调试信息。');
       return;
     }
     
-    console.log(`Extracted ${messages.length} messages`);
+    log(`Extracted ${messages.length} messages`, messages);
     const markdown = generateMarkdown(messages);
+    log('Generated markdown preview:', markdown.substring(0, 500));
     downloadMarkdown(markdown);
-    console.log('Export completed successfully');
+    log('Export completed successfully');
   } catch (error) {
-    console.error('Export error:', error);
-    alert('导出失败: ' + error.message);
+    console.error('[NotebookLM Exporter] Error:', error);
+    alert('导出失败: ' + error.message + '\n请查看浏览器控制台获取更多信息。');
   }
 })();
