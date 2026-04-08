@@ -10,8 +10,8 @@
     }
     
     body {
-      width: 280px;
-      padding: 20px;
+      width: 380px;
+      padding: 16px;
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Inter', sans-serif;
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -20,35 +20,128 @@
     
     .header {
       text-align: center;
-      margin-bottom: 20px;
+      margin-bottom: 14px;
     }
     
     .icon {
-      font-size: 32px;
-      margin-bottom: 8px;
+      font-size: 28px;
+      margin-bottom: 4px;
     }
     
     h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 600;
       letter-spacing: -0.3px;
     }
     
     .subtitle {
-      margin: 6px 0 0 0;
-      font-size: 13px;
+      margin: 4px 0 0 0;
+      font-size: 12px;
       opacity: 0.85;
     }
     
-    .button-container {
-      margin-bottom: 16px;
+    .options {
+      margin-bottom: 12px;
     }
     
-    button {
+    .option-group {
+      margin-bottom: 10px;
+    }
+    
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 5px;
+      opacity: 0.9;
+    }
+    
+    .path-input-group {
+      display: flex;
+      gap: 8px;
+    }
+    
+    input[type="text"] {
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: #4a5568;
+      background: #ffffff;
+      border: none;
+      border-radius: 8px;
+      outline: none;
+      transition: box-shadow 0.2s ease;
+    }
+    
+    input[type="text"]:focus {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+    }
+    
+    input[type="text"]::placeholder {
+      color: #a0aec0;
+    }
+    
+    input[type="text"]:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    
+    .browse-btn {
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: #667eea;
+      background: #ffffff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    
+    .browse-btn:hover {
+      background: #f7fafc;
+      transform: translateY(-1px);
+    }
+    
+    .browse-btn:active {
+      transform: translateY(0);
+    }
+    
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    
+    .checkbox-group input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #667eea;
+    }
+    
+    .checkbox-group label {
+      margin: 0;
+      font-size: 12px;
+    }
+    
+    .hint {
+      font-size: 10px;
+      opacity: 0.75;
+      margin-top: 3px;
+      line-height: 1.3;
+    }
+    
+    .button-container {
+      margin-bottom: 8px;
+    }
+    
+    button.primary-btn {
       width: 100%;
-      padding: 14px 20px;
-      font-size: 15px;
+      padding: 12px 20px;
+      font-size: 14px;
       font-weight: 600;
       color: #4a5568;
       background: #ffffff;
@@ -60,29 +153,29 @@
       letter-spacing: -0.2px;
     }
     
-    button:hover {
+    button.primary-btn:hover {
       transform: translateY(-1px);
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
     }
     
-    button:active {
+    button.primary-btn:active {
       transform: translateY(0);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
     }
     
-    button:disabled {
+    button.primary-btn:disabled {
       opacity: 0.6;
       cursor: not-allowed;
       transform: none;
     }
     
     #status {
-      margin-top: 12px;
-      font-size: 13px;
+      margin-top: 8px;
+      font-size: 12px;
       text-align: center;
-      min-height: 20px;
+      min-height: 18px;
       opacity: 0.9;
-      line-height: 1.5;
+      line-height: 1.4;
     }
     
     #status.success {
@@ -91,15 +184,6 @@
     
     #status.error {
       color: #fed7d7;
-    }
-    
-    .footer {
-      margin-top: 16px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(255, 255, 255, 0.2);
-      text-align: center;
-      font-size: 11px;
-      opacity: 0.7;
     }
   </style>
 </head>
@@ -110,15 +194,38 @@
     <p class="subtitle">导出聊天记录为 Markdown</p>
   </div>
   
+  <div class="options">
+    <div class="option-group">
+      <label for="savePath">保存路径（相对于下载文件夹）</label>
+      <div class="path-input-group">
+        <input type="text" id="savePath" placeholder="例如：NotebookLM 或留空" />
+        <button class="browse-btn" id="browseBtn">📁 选择</button>
+      </div>
+      <div class="hint">留空则保存到浏览器默认下载位置</div>
+    </div>
+    
+    <div class="option-group">
+      <label for="filename">文件名</label>
+      <input type="text" id="filename" placeholder="使用 Notebook 名称" disabled />
+      <div class="hint">默认使用当前 Notebook 的名称</div>
+    </div>
+    
+    <div class="checkbox-group">
+      <input type="checkbox" id="useDefaultName" checked />
+      <label for="useDefaultName">使用 Notebook 名称</label>
+    </div>
+    
+    <div class="checkbox-group">
+      <input type="checkbox" id="showSaveDialog" />
+      <label for="showSaveDialog">每次都选择保存位置</label>
+    </div>
+  </div>
+  
   <div class="button-container">
-    <button id="exportBtn">📄 导出为 Markdown</button>
+    <button class="primary-btn" id="exportBtn">📄 导出为 Markdown</button>
   </div>
   
   <div id="status"></div>
-  
-  <div class="footer">
-    点击按钮开始导出
-  </div>
   
   <script src="popup.js"></script>
 </body>

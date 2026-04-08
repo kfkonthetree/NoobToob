@@ -1,6 +1,40 @@
 (function() {
   'use strict';
 
+  function getNotebookName() {
+    const coverTitle = document.querySelector('.cover-title');
+    if (coverTitle && coverTitle.textContent.trim()) {
+      return coverTitle.textContent.trim();
+    }
+    
+    const selectors = [
+      '.cover-title',
+      'h1.notebook-title',
+      '.notebook-name',
+      '[data-notebook-name]',
+      'h1[class*="notebook"]',
+      'div[class*="notebook-title"]',
+      'span[class*="notebook-name"]'
+    ];
+    
+    for (let selector of selectors) {
+      const element = document.querySelector(selector);
+      if (element && element.textContent.trim()) {
+        return element.textContent.trim();
+      }
+    }
+    
+    const titleElement = document.querySelector('title');
+    if (titleElement) {
+      const title = titleElement.textContent;
+      if (title && !title.includes('NotebookLM')) {
+        return title.split(' - ')[0].trim();
+      }
+    }
+    
+    return 'NotebookLM';
+  }
+
   function cleanText(text) {
     return text
       .replace(/\d+\s*more_horiz/g, '')
@@ -167,38 +201,29 @@
     return markdown;
   }
 
-  function downloadMarkdown(content) {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `NotebookLM_Export_${timestamp}.md`;
-    
-    const blob = new Blob([content], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    
-    URL.revokeObjectURL(url);
+  function extractAndExportChat() {
+    try {
+      console.log('Starting NotebookLM export...');
+      const notebookName = getNotebookName();
+      const messages = findAllChatMessages();
+      
+      if (messages.length === 0) {
+        return { success: false, error: '未找到聊天记录，请确保页面已加载完整。' };
+      }
+      
+      console.log(`Extracted ${messages.length} messages from notebook: ${notebookName}`);
+      const markdown = generateMarkdown(messages);
+      
+      return { 
+        success: true, 
+        markdown: markdown,
+        notebookName: notebookName
+      };
+    } catch (error) {
+      console.error('Export error:', error);
+      return { success: false, error: error.message };
+    }
   }
 
-  try {
-    console.log('Starting NotebookLM export...');
-    const messages = findAllChatMessages();
-    
-    if (messages.length === 0) {
-      alert('未找到聊天记录，请确保页面已加载完整。');
-      return;
-    }
-    
-    console.log(`Extracted ${messages.length} messages`);
-    const markdown = generateMarkdown(messages);
-    downloadMarkdown(markdown);
-    console.log('Export completed successfully');
-  } catch (error) {
-    console.error('Export error:', error);
-    alert('导出失败: ' + error.message);
-  }
+  window.extractAndExportChat = extractAndExportChat;
 })();
