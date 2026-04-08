@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "NotebookLM Chat Exporter",
+  "version": "1.0.0",
+  "description": "Export NotebookLM chat history to Markdown",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "https://notebooklm.google.com/*"
+  ]
+}
